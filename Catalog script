@@ -1,0 +1,76 @@
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local player = Players.LocalPlayer
+local request = ReplicatedStorage:WaitForChild("TryOnItemRequest")
+
+local categories = { "Shirt", "Pants", "T-Shirt", "Accessory" }
+local categoryIndex = 1
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "SimpleTryOnMenu"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(280, 190)
+frame.Position = UDim2.fromOffset(16, 16)
+frame.BackgroundColor3 = Color3.fromRGB( thirty, 34, 42 )
+frame.Parent = gui
+
+local function addText(className, name, text, size, position)
+	local item = Instance.new(className)
+	item.Name = name
+	item.Text = text
+	item.Size = size
+	item.Position = position
+	item.Parent = frame
+	return item
+end
+
+addText("TextLabel", "Title", "Item Try-On", UDim2.new(1, -20, 0, 30), UDim2.fromOffset(10, 8))
+	.BackgroundTransparency = 1
+
+local categoryButton = addText(
+	"TextButton", "Category", categories[categoryIndex],
+	UDim2.new(1, -20, 0, 32), UDim2.fromOffset(10, 45)
+)
+
+local idBox = addText(
+	"TextBox", "ItemId", "", UDim2.new(1, -20, 0, 32), UDim2.fromOffset(10, 84)
+)
+idBox.PlaceholderText = "Enter catalog item ID"
+idBox.ClearTextOnFocus = false
+
+local applyButton = addText(
+	"TextButton", "Apply", "Apply Item",
+	UDim2.new(1, -20, 0, 32), UDim2.fromOffset(10, 123)
+)
+
+local status = addText(
+	"TextLabel", "Status", "", UDim2.new(1, -20, 0, 22), UDim2.fromOffset(10, 160)
+)
+status.BackgroundTransparency = 1
+status.TextWrapped = true
+
+categoryButton.Activated:Connect(function()
+	categoryIndex = categoryIndex % #categories + 1
+	categoryButton.Text = categories[categoryIndex]
+end)
+
+applyButton.Activated:Connect(function()
+	applyButton.Active = false
+	status.Text = "Applying..."
+
+	local ok, success, message = pcall(function()
+		return request:InvokeServer(idBox.Text, categories[categoryIndex])
+	end)
+
+	if ok then
+		status.Text = message
+	else
+		status.Text = "Couldn't contact the server. Try again."
+	end
+
+	applyButton.Active = true
+end)
