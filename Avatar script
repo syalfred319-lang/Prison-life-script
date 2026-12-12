@@ -1,0 +1,102 @@
+
+-- Local Avatar Changer
+-- Place in StarterPlayerScripts as a LocalScript
+
+local Players = game:GetService("Players")
+
+local player = Players.LocalPlayer
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "LocalAvatarChanger"
+gui.ResetOnSpawn = false
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.fromOffset(260, 160)
+frame.Position = UDim2.new(0.5, -130, 0.5, -80)
+frame.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+frame.Parent = gui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 12)
+corner.Parent = frame
+
+local input = Instance.new("TextBox")
+input.Size = UDim2.new(1, -20, 0, 38)
+input.Position = UDim2.fromOffset(10, 15)
+input.PlaceholderText = "Enter Roblox username"
+input.Text = ""
+input.TextColor3 = Color3.new(1, 1, 1)
+input.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+input.Parent = frame
+
+local function makeButton(text, position)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -20, 0, 35)
+    button.Position = position
+    button.Text = text
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.BackgroundColor3 = Color3.fromRGB(65, 90, 170)
+    button.Parent = frame
+    return button
+end
+
+local apply = makeButton("Apply Avatar", UDim2.fromOffset(10, 62))
+local reset = makeButton("Reset Avatar", UDim2.fromOffset(10, 105))
+
+local originalDescription
+
+local function getCharacter()
+    return player.Character or player.CharacterAdded:Wait()
+end
+
+local function saveOriginal()
+    local character = getCharacter()
+    local humanoid = character:WaitForChild("Humanoid")
+
+    originalDescription = humanoid:GetAppliedDescription()
+end
+
+saveOriginal()
+
+apply.MouseButton1Click:Connect(function()
+    local username = input.Text
+
+    if username == "" then return end
+
+    local success, userId = pcall(function()
+        return Players:GetUserIdFromNameAsync(username)
+    end)
+
+    if not success then
+        warn("Username not found")
+        return
+    end
+
+    local ok, description = pcall(function()
+        return Players:GetHumanoidDescriptionFromUserIdAsync(userId)
+    end)
+
+    if not ok then
+        warn("Could not load avatar")
+        return
+    end
+
+    local character = getCharacter()
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+    if humanoid then
+        humanoid:ApplyDescription(description)
+    end
+end)
+
+reset.MouseButton1Click:Connect(function()
+    if not originalDescription then return end
+
+    local character = getCharacter()
+    local humanoid = character:FindFirstChildOfClass("Humanoid")
+
+    if humanoid then
+        humanoid:ApplyDescription(originalDescription)
+    end
+end)
