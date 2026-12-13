@@ -441,15 +441,15 @@ end)
 -- FOV VISUAL MENU
 local FOVRadius = 120
 local FOVEnabled = true
+local unloaded = false
 
 -- FOV Circle
 local FOVCircle = Instance.new("Frame")
 FOVCircle.Name = "FOVCircle"
 FOVCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-FOVCircle.Size = UDim2.fromOffset(FOVRadius * 2, FOVRadius * 2)
+FOVCircle.Size = UDim2.fromOffset(240, 240)
 FOVCircle.BackgroundTransparency = 1
 FOVCircle.BorderSizePixel = 0
-FOVCircle.Visible = true
 FOVCircle.ZIndex = 20
 FOVCircle.Parent = ScreenGui
 
@@ -462,10 +462,10 @@ CircleStroke.Thickness = 2
 CircleStroke.Color = Color3.fromRGB(255, 255, 255)
 CircleStroke.Parent = FOVCircle
 
--- Menu
+-- FOV Menu
 local FOVMenu = Instance.new("Frame")
 FOVMenu.Name = "FOVMenu"
-FOVMenu.Size = UDim2.fromOffset(190, 145)
+FOVMenu.Size = UDim2.fromOffset(190, 215)
 FOVMenu.Position = UDim2.fromOffset(15, 15)
 FOVMenu.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
 FOVMenu.BorderSizePixel = 0
@@ -484,7 +484,7 @@ local function makeButton(name, text, position, size)
     button.Size = size
     button.BackgroundColor3 = Color3.fromRGB(50, 50, 50)
     button.TextColor3 = Color3.new(1, 1, 1)
-    button.TextSize = 14
+    button.TextSize = 12
     button.ZIndex = 31
     button.Parent = FOVMenu
     return button
@@ -523,6 +523,21 @@ local HideMenu = makeButton(
     UDim2.fromOffset(170, 25)
 )
 
+local ControlsToggle = makeButton(
+    "ControlsToggle", "HIDE TRACKPAD CONTROLS",
+    UDim2.fromOffset(10, 145),
+    UDim2.fromOffset(170, 25)
+)
+
+local UnloadButton = makeButton(
+    "UnloadButton", "UNLOAD SCRIPT",
+    UDim2.fromOffset(10, 178),
+    UDim2.fromOffset(170, 25)
+)
+
+UnloadButton.BackgroundColor3 = Color3.fromRGB(150, 40, 40)
+
+-- Show Menu Button
 local ShowMenu = Instance.new("TextButton")
 ShowMenu.Name = "ShowFOVMenu"
 ShowMenu.Size = UDim2.fromOffset(100, 32)
@@ -534,12 +549,14 @@ ShowMenu.TextColor3 = Color3.new(1, 1, 1)
 ShowMenu.ZIndex = 35
 ShowMenu.Parent = ScreenGui
 
+-- FOV ON/OFF
 ToggleFOV.MouseButton1Click:Connect(function()
     FOVEnabled = not FOVEnabled
     FOVCircle.Visible = FOVEnabled
     ToggleFOV.Text = FOVEnabled and "FOV: ON" or "FOV: OFF"
 end)
 
+-- FOV SIZE
 Smaller.MouseButton1Click:Connect(function()
     FOVRadius = math.max(30, FOVRadius - 10)
     FOVCircle.Size = UDim2.fromOffset(FOVRadius * 2, FOVRadius * 2)
@@ -550,6 +567,16 @@ Bigger.MouseButton1Click:Connect(function()
     FOVCircle.Size = UDim2.fromOffset(FOVRadius * 2, FOVRadius * 2)
 end)
 
+-- HIDE / SHOW TRACKPAD SETTINGS
+ControlsToggle.MouseButton1Click:Connect(function()
+    ControlsContainer.Visible = not ControlsContainer.Visible
+
+    ControlsToggle.Text = ControlsContainer.Visible
+        and "HIDE TRACKPAD CONTROLS"
+        or "SHOW TRACKPAD CONTROLS"
+end)
+
+-- HIDE FOV MENU
 HideMenu.MouseButton1Click:Connect(function()
     FOVMenu.Visible = false
     ShowMenu.Visible = true
@@ -560,7 +587,14 @@ ShowMenu.MouseButton1Click:Connect(function()
     ShowMenu.Visible = false
 end)
 
--- Keep FOV centered on your custom trackpad cursor
+-- UNLOAD UI
+UnloadButton.MouseButton1Click:Connect(function()
+    unloaded = true
+    ScreenGui:Destroy()
+end)
+
+-- FOLLOW CUSTOM CURSOR
 RunService.RenderStepped:Connect(function()
+    if unloaded then return end
     FOVCircle.Position = UDim2.fromOffset(cursorX, cursorY)
 end)
