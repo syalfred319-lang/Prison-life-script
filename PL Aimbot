@@ -1,146 +1,89 @@
 
--- Veytrix Mobile Aim Assist
--- Roblox Studio
--- Place in StarterPlayerScripts as a LocalScript
+-- R6 Cursor FOV UI
+-- Roblox Studio - LocalScript
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
-local camera = workspace.CurrentCamera
-
-local aimEnabled = false
-local autoShoot = false
-local menuVisible = true
-local FOV = 120
-
 local gui = Instance.new("ScreenGui")
-gui.Name = "VeytrixAim"
+gui.Name = "CursorAimUI"
 gui.ResetOnSpawn = false
-gui.Parent = player.PlayerGui
+gui.Parent = player:WaitForChild("PlayerGui")
 
-local function button(name, text, pos, size, parent)
-    local b = Instance.new("TextButton")
-    b.Name = name
-    b.Text = text
-    b.Position = pos
-    b.Size = size
-    b.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
-    b.TextColor3 = Color3.new(1, 1, 1)
-    b.TextScaled = true
-    b.Parent = parent
+local fovSize = 120
+local visible = true
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 8)
-    corner.Parent = b
+-- FOV circle
+local circle = Instance.new("Frame")
+circle.Name = "FOV"
+circle.AnchorPoint = Vector2.new(0.5, 0.5)
+circle.Size = UDim2.fromOffset(fovSize * 2, fovSize * 2)
+circle.BackgroundTransparency = 1
+circle.BorderSizePixel = 0
+circle.Parent = gui
 
-    return b
-end
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(1, 0)
+corner.Parent = circle
 
-local frame = Instance.new("Frame")
-frame.Size = UDim2.fromOffset(220, 190)
-frame.Position = UDim2.fromOffset(12, 60)
-frame.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
-frame.Parent = gui
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(255, 255, 255)
+stroke.Thickness = 2
+stroke.Parent = circle
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, 0, 0, 30)
-title.Text = "VEYTRIX AIM"
-title.TextColor3 = Color3.new(1, 1, 1)
-title.BackgroundTransparency = 1
-title.Parent = frame
+-- Menu
+local menu = Instance.new("Frame")
+menu.Size = UDim2.fromOffset(190, 120)
+menu.Position = UDim2.fromOffset(20, 80)
+menu.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+menu.Parent = gui
 
-local aimButton = button(
-    "AimToggle", "Aim Assist: OFF",
-    UDim2.fromOffset(10, 40),
-    UDim2.new(1, -20, 0, 35), frame
-)
+local sizeLabel = Instance.new("TextLabel")
+sizeLabel.Size = UDim2.new(1, 0, 0, 35)
+sizeLabel.BackgroundTransparency = 1
+sizeLabel.TextColor3 = Color3.new(1, 1, 1)
+sizeLabel.Text = "FOV: 120"
+sizeLabel.Parent = menu
 
-local shootButton = button(
-    "ShootToggle", "Auto Shoot: OFF",
-    UDim2.fromOffset(10, 85),
-    UDim2.new(1, -20, 0, 35), frame
-)
+local smaller = Instance.new("TextButton")
+smaller.Size = UDim2.fromOffset(65, 35)
+smaller.Position = UDim2.fromOffset(15, 45)
+smaller.Text = "-"
+smaller.Parent = menu
 
-local hideButton = button(
-    "HideMenu", "HIDE MENU",
-    UDim2.fromOffset(10, 135),
-    UDim2.new(1, -20, 0, 35), frame
-)
+local larger = Instance.new("TextButton")
+larger.Size = UDim2.fromOffset(65, 35)
+larger.Position = UDim2.fromOffset(105, 45)
+larger.Text = "+"
+larger.Parent = menu
 
-local reopenButton = button(
-    "ReopenMenu", "VEYTRIX",
-    UDim2.fromOffset(12, 60),
-    UDim2.fromOffset(85, 38), gui
-)
+local hide = Instance.new("TextButton")
+hide.Size = UDim2.fromOffset(70, 30)
+hide.Position = UDim2.fromOffset(20, 210)
+hide.Text = "Hide"
+hide.Parent = gui
 
-reopenButton.Visible = false
-
-aimButton.MouseButton1Click:Connect(function()
-    aimEnabled = not aimEnabled
-    aimButton.Text = "Aim Assist: " .. (aimEnabled and "ON" or "OFF")
+smaller.MouseButton1Click:Connect(function()
+    fovSize = math.max(30, fovSize - 10)
+    sizeLabel.Text = "FOV: " .. fovSize
 end)
 
-shootButton.MouseButton1Click:Connect(function()
-    autoShoot = not autoShoot
-    shootButton.Text = "Auto Shoot: " .. (autoShoot and "ON" or "OFF")
+larger.MouseButton1Click:Connect(function()
+    fovSize = math.min(300, fovSize + 10)
+    sizeLabel.Text = "FOV: " .. fovSize
 end)
 
-hideButton.MouseButton1Click:Connect(function()
-    menuVisible = false
-    frame.Visible = false
-    reopenButton.Visible = true
+hide.MouseButton1Click:Connect(function()
+    visible = not visible
+    menu.Visible = visible
+    circle.Visible = visible
+    hide.Text = visible and "Hide" or "Show"
 end)
 
-reopenButton.MouseButton1Click:Connect(function()
-    menuVisible = true
-    frame.Visible = true
-    reopenButton.Visible = false
+RunService.RenderStepped:Connect(function()
+    local mouse = UIS:GetMouseLocation()
+    circle.Position = UDim2.fromOffset(mouse.X, mouse.Y)
+    circle.Size = UDim2.fromOffset(fovSize * 2, fovSize * 2)
 end)
-
--- Target selection for your own game's weapon system.
-local function getTarget()
-    local closest = nil
-    local shortest = FOV
-
-    for _, target in ipairs(Players:GetPlayers()) do
-        if target ~= player and
-            (not player.Team or target.Team ~= player.Team) then
-
-            local character = target.Character
-            local head = character and character:FindFirstChild("Head")
-            local humanoid = character and
-                character:FindFirstChildOfClass("Humanoid")
-
-            if head and humanoid and humanoid.Health > 0 then
-                local screenPos, visible =
-                    camera:WorldToViewportPoint(head.Position)
-
-                if visible and screenPos.Z > 0 then
-                    local center = camera.ViewportSize / 2
-                    local distance = (
-                        Vector2.new(screenPos.X, screenPos.Y) - center
-                    ).Magnitude
-
-                    if distance < shortest then
-                        shortest = distance
-                        closest = target
-                    end
-                end
-            end
-        end
-    end
-
-    return closest
-end
-
--- Your own weapon system can use this function.
-_G.VeytrixGetTarget = getTarget
-_G.VeytrixAimEnabled = function()
-    return aimEnabled
-end
-_G.VeytrixAutoShootEnabled = function()
-    return autoShoot
-end
-
-print("Veytrix Mobile Aim loaded!")
