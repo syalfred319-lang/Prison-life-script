@@ -289,6 +289,40 @@ DotButton.Activated:Connect(function()
     updateCrosshair()
 end)
 
+-- HIDE CONTROLS ONLY
+local HideControls = makeButton(
+    Controls, "HideControls", "HIDE CONTROLS",
+    UDim2.fromOffset(0, 50),
+    UDim2.new(1, 0, 0, 20)
+)
+
+local ShowControls = makeButton(
+    Trackpad, "ShowControls", "SHOW CONTROLS",
+    UDim2.new(0, 5, 1, -30),
+    UDim2.new(1, -10, 0, 25)
+)
+
+ShowControls.Visible = false
+ShowControls.ZIndex = 50
+
+HideControls.Activated:Connect(function()
+    SensLabel.Visible = false
+    SensBar.Visible = false
+    TypeButton.Visible = false
+    DotButton.Visible = false
+    HideControls.Visible = false
+    ShowControls.Visible = true
+end)
+
+ShowControls.Activated:Connect(function()
+    SensLabel.Visible = true
+    SensBar.Visible = true
+    TypeButton.Visible = true
+    DotButton.Visible = true
+    HideControls.Visible = true
+    ShowControls.Visible = false
+end)
+
 -- FOV CIRCLE
 local FOVCircle = Instance.new("Frame")
 FOVCircle.Name = "FOVCircle"
