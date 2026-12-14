@@ -606,18 +606,6 @@ end
 -- MAIN UPDATE
 RunService.RenderStepped:Connect(function()
     Camera = workspace.CurrentCamera
-
--- Visual HOLD status based on target detection
-RunService.RenderStepped:Connect(function()
-    if selectedPlayer then
-        MainButton.Text = "HOLD ON"
-        MainButton.BackgroundColor3 = Color3.fromRGB(0, 150, 90)
-    else
-        MainButton.Text = "HOLD OFF"
-        MainButton.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-    end
-end)
-   
 updateCursor()
     FOVCircle.Position = UDim2.fromOffset(cursorX, cursorY)
     FOVCircle.Visible = FOVEnabled
