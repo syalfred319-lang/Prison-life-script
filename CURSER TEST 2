@@ -613,6 +613,8 @@ RunService.RenderStepped:Connect(function()
 
     if not TargetingEnabled then
         clearHighlight()
+        StatusLabel.Text = "DISABLED"
+    StatusLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
         return
     end
 
