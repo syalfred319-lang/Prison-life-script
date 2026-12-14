@@ -55,6 +55,7 @@ local function makeButton(parent, name, text, position, size)
     button.TextColor3 = Color3.new(1, 1, 1)
     button.TextSize = 12
     button.Font = Enum.Font.GothamBold
+    button.ZIndex = parent.ZIndex + 1
     button.Parent = parent
     makeCorner(button, 5)
     return button
