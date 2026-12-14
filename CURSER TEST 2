@@ -496,6 +496,20 @@ end)
 -- TARGET HIGHLIGHT
 local currentHighlight = nil
 
+-- SMALL TARGET STATUS
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Name = "TargetStatus"
+StatusLabel.Size = UDim2.fromOffset(115, 22)
+StatusLabel.Position = UDim2.new(1, -125, 0, 10)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "NO TARGET"
+StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+StatusLabel.TextSize = 11
+StatusLabel.Font = Enum.Font.GothamBold
+StatusLabel.TextXAlignment = Enum.TextXAlignment.Right
+StatusLabel.ZIndex = 100
+StatusLabel.Parent = Gui
+
 local function clearHighlight()
     if currentHighlight then
         currentHighlight:Destroy()
@@ -603,8 +617,14 @@ RunService.RenderStepped:Connect(function()
     end
 
     local target = findTarget()
-
-    if target ~= selectedPlayer then
+    if target then
+    StatusLabel.Text = "TARGET FOUND"
+    StatusLabel.TextColor3 = Color3.fromRGB(0, 255, 136)
+else
+    StatusLabel.Text = "NO TARGET"
+    StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
+end
+   if target ~= selectedPlayer then
         clearHighlight()
 
         if target and target.Character then
