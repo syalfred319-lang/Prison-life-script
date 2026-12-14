@@ -55,7 +55,7 @@ local function makeButton(parent, name, text, position, size)
     button.TextColor3 = Color3.new(1, 1, 1)
     button.TextSize = 12
     button.Font = Enum.Font.GothamBold
-    button.ZIndex = parent.ZIndex + 1
+    button.ZIndex = 50
     button.Parent = parent
     makeCorner(button, 5)
     return button
@@ -296,7 +296,7 @@ FOVCircle.AnchorPoint = Vector2.new(0.5, 0.5)
 FOVCircle.Size = UDim2.fromOffset(FOVRadius * 2, FOVRadius * 2)
 FOVCircle.BackgroundTransparency = 1
 FOVCircle.BorderSizePixel = 0
-FOVCircle.ZIndex = 20
+FOVCircle.ZIndex = 60
 FOVCircle.Parent = Gui
 makeCorner(FOVCircle, 500)
 
