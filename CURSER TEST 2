@@ -1,5 +1,4 @@
-
--- TRACKPAD + MOVING FOV + TARGET HIGHLIGHT + AUTO TOGGLE
+-- TRACKPAD + MOVING FOV + TARGET HIGHLIGHT + AUTO TOGGLE + SILENT AIM + AUTOSHOOT + IGNORE LIST
 -- Place in StarterPlayer > StarterPlayerScripts
 
 local Players = game:GetService("Players")
@@ -33,10 +32,22 @@ local WallCheck = false
 local TargetingEnabled = true
 local AutoFireEnabled = false
 
+-- SILENT AIM & AUTOSHOOT SETTINGS
+local SilentAimEnabled = true
+local SilentAimPrediction = 1.2 -- How much to lead the target
+local FireDelay = 0.15 -- Seconds between autoshots
+local AimKey = Enum.KeyCode.RightMouseButton -- Hold to force silent aim lock (Desktop)
+local MobileToggleEnabled = false -- Mobile toggle state
+
 local selectedPlayer = nil
 local trackingInput = nil
 local lastTrackpadX = 0
 local lastTrackpadY = 0
+local lastFireTime = 0
+local currentAimVector = Vector3.new(0, 0, 0)
+
+-- IGNORE LIST
+local ignoredPlayers = {} -- Table of player objects to ignore
 
 -- HELPERS
 local function makeCorner(object, radius)
@@ -59,6 +70,18 @@ local function makeButton(parent, name, text, position, size)
     button.Parent = parent
     makeCorner(button, 5)
     return button
+end
+
+local function isIgnored(player)
+    return ignoredPlayers[player] == true
+end
+
+local function toggleIgnore(player)
+    if ignoredPlayers[player] then
+        ignoredPlayers[player] = nil
+    else
+        ignoredPlayers[player] = true
+    end
 end
 
 -- CROSSHAIR
@@ -284,371 +307,4 @@ local DotButton = makeButton(
 )
 
 DotButton.Activated:Connect(function()
-    dotSize = dotSize >= 24 and 2 or dotSize + 2
-    DotButton.Text = "DOT SIZE: " .. dotSize
-    updateCrosshair()
-end)
-
--- HIDE CONTROLS ONLY
-local HideControls = makeButton(
-    Controls, "HideControls", "HIDE CONTROLS",
-    UDim2.fromOffset(0, 50),
-    UDim2.new(1, 0, 0, 20)
-)
-
-local ShowControls = makeButton(
-    Trackpad, "ShowControls", "SHOW CONTROLS",
-    UDim2.new(0, 5, 1, -30),
-    UDim2.new(1, -10, 0, 25)
-)
-
-ShowControls.Visible = false
-ShowControls.ZIndex = 50
-
-HideControls.Activated:Connect(function()
-    SensLabel.Visible = false
-    SensBar.Visible = false
-    TypeButton.Visible = false
-    DotButton.Visible = false
-    HideControls.Visible = false
-    ShowControls.Visible = true
-end)
-
-ShowControls.Activated:Connect(function()
-    SensLabel.Visible = true
-    SensBar.Visible = true
-    TypeButton.Visible = true
-    DotButton.Visible = true
-    HideControls.Visible = true
-    ShowControls.Visible = false
-end)
-
--- FOV CIRCLE
-local FOVCircle = Instance.new("Frame")
-FOVCircle.Name = "FOVCircle"
-FOVCircle.AnchorPoint = Vector2.new(0.5, 0.5)
-FOVCircle.Size = UDim2.fromOffset(FOVRadius * 2, FOVRadius * 2)
-FOVCircle.BackgroundTransparency = 1
-FOVCircle.BorderSizePixel = 0
-FOVCircle.ZIndex = 60
-FOVCircle.Parent = Gui
-makeCorner(FOVCircle, 500)
-
-local CircleStroke = Instance.new("UIStroke")
-CircleStroke.Thickness = 2
-CircleStroke.Color = Color3.new(1, 1, 1)
-CircleStroke.Parent = FOVCircle
-
--- FOV MENU
-local Menu = Instance.new("Frame")
-Menu.Size = UDim2.fromOffset(200, 260)
-Menu.Position = UDim2.fromOffset(15, 15)
-Menu.BackgroundColor3 = Color3.fromRGB(25, 25, 25)
-Menu.BorderSizePixel = 0
-Menu.ZIndex = 30
-Menu.Parent = Gui
-makeCorner(Menu, 8)
-
-local MenuTitle = Instance.new("TextLabel")
-MenuTitle.Size = UDim2.new(1, 0, 0, 30)
-MenuTitle.BackgroundTransparency = 1
-MenuTitle.Text = "TARGET / FOV SETTINGS"
-MenuTitle.TextColor3 = Color3.new(1, 1, 1)
-MenuTitle.TextSize = 13
-MenuTitle.Font = Enum.Font.GothamBold
-MenuTitle.ZIndex = 31
-MenuTitle.Parent = Menu
-
-local ToggleFOV = makeButton(
-    Menu, "ToggleFOV", "FOV: ON",
-    UDim2.fromOffset(10, 35), UDim2.fromOffset(180, 28)
-)
-
-local Smaller = makeButton(
-    Menu, "Smaller", "FOV -",
-    UDim2.fromOffset(10, 68), UDim2.fromOffset(85, 28)
-)
-
-local Bigger = makeButton(
-    Menu, "Bigger", "FOV +",
-    UDim2.fromOffset(105, 68), UDim2.fromOffset(85, 28)
-)
-
-local TeamButton = makeButton(
-    Menu, "TeamCheck", "TEAM CHECK: OFF",
-    UDim2.fromOffset(10, 102), UDim2.fromOffset(180, 28)
-)
-
-local WallButton = makeButton(
-    Menu, "WallCheck", "WALL CHECK: OFF",
-    UDim2.fromOffset(10, 136), UDim2.fromOffset(180, 28)
-)
-
-local TargetButton = makeButton(
-    Menu, "Targeting", "HIGHLIGHT: ON",
-    UDim2.fromOffset(10, 170), UDim2.fromOffset(180, 28)
-)
-
-local AutoButton = makeButton(
-    Menu, "AutoFire", "AUTO: OFF",
-    UDim2.fromOffset(10, 202), UDim2.fromOffset(180, 24)
-)
-
-local HideButton = makeButton(
-    Menu, "HideMenu", "HIDE MENU",
-    UDim2.fromOffset(10, 232), UDim2.fromOffset(180, 20)
-)
-
-local ShowMenu = makeButton(
-    Gui, "ShowMenu", "SHOW MENU",
-    UDim2.fromOffset(15, 15), UDim2.fromOffset(100, 32)
-)
-ShowMenu.Visible = false
-ShowMenu.ZIndex = 40
-
-ToggleFOV.Activated:Connect(function()
-    FOVEnabled = not FOVEnabled
-    FOVCircle.Visible = FOVEnabled
-    ToggleFOV.Text = FOVEnabled and "FOV: ON" or "FOV: OFF"
-end)
-
-Smaller.Activated:Connect(function()
-    FOVRadius = math.max(30, FOVRadius - 10)
-    FOVCircle.Size = UDim2.fromOffset(FOVRadius * 2, FOVRadius * 2)
-end)
-
-Bigger.Activated:Connect(function()
-    FOVRadius = math.min(400, FOVRadius + 10)
-    FOVCircle.Size = UDim2.fromOffset(FOVRadius * 2, FOVRadius * 2)
-end)
-
-TeamButton.Activated:Connect(function()
-    TeamCheck = not TeamCheck
-    TeamButton.Text = TeamCheck and "TEAM CHECK: ON" or "TEAM CHECK: OFF"
-end)
-
-WallButton.Activated:Connect(function()
-    WallCheck = not WallCheck
-    WallButton.Text = WallCheck and "WALL CHECK: ON" or "WALL CHECK: OFF"
-end)
-
-TargetButton.Activated:Connect(function()
-    TargetingEnabled = not TargetingEnabled
-    TargetButton.Text = TargetingEnabled and "HIGHLIGHT: ON" or "HIGHLIGHT: OFF"
-end)
-
-AutoButton.Activated:Connect(function()
-    AutoFireEnabled = not AutoFireEnabled
-    AutoButton.Text = AutoFireEnabled and "AUTO: ON" or "AUTO: OFF"
-    AutoButton.TextColor3 = AutoFireEnabled
-        and Color3.fromRGB(0, 255, 150)
-        or Color3.new(1, 1, 1)
-end)
-
-HideButton.Activated:Connect(function()
-    Menu.Visible = false
-    ShowMenu.Visible = true
-end)
-
-ShowMenu.Activated:Connect(function()
-    Menu.Visible = true
-    ShowMenu.Visible = false
-end)
-
--- RESIZE HANDLE
-local Resize = makeButton(
-    Trackpad, "Resize", "⤡",
-    UDim2.new(1, -22, 1, -22), UDim2.fromOffset(20, 20)
-)
-
-local resizing = false
-local resizeStart
-local originalSize
-
-Resize.InputBegan:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch
-    or input.UserInputType == Enum.UserInputType.MouseButton1 then
-        resizing = true
-        resizeStart = input.Position
-        originalSize = Trackpad.Size
-    end
-end)
-
-UIS.InputChanged:Connect(function(input)
-    if resizing and
-    (input.UserInputType == Enum.UserInputType.Touch
-    or input.UserInputType == Enum.UserInputType.MouseMovement) then
-        local delta = input.Position - resizeStart
-        Trackpad.Size = UDim2.fromOffset(
-            math.clamp(originalSize.X.Offset + delta.X, 220, 600),
-            math.clamp(originalSize.Y.Offset + delta.Y, 200, 500)
-        )
-    end
-end)
-
-UIS.InputEnded:Connect(function(input)
-    if input.UserInputType == Enum.UserInputType.Touch
-    or input.UserInputType == Enum.UserInputType.MouseButton1 then
-        resizing = false
-    end
-end)
-
--- TARGET HIGHLIGHT
-local currentHighlight = nil
-
--- SMALL TARGET STATUS
-local StatusLabel = Instance.new("TextLabel")
-StatusLabel.Name = "TargetStatus"
-StatusLabel.Size = UDim2.fromOffset(115, 22)
-StatusLabel.Position = UDim2.new(1, -125, 0, 10)
-StatusLabel.BackgroundTransparency = 1
-StatusLabel.Text = "NO TARGET"
-StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
-StatusLabel.TextSize = 11
-StatusLabel.Font = Enum.Font.GothamBold
-StatusLabel.TextXAlignment = Enum.TextXAlignment.Right
-StatusLabel.ZIndex = 100
-StatusLabel.Parent = Gui
-
-local function clearHighlight()
-    if currentHighlight then
-        currentHighlight:Destroy()
-        currentHighlight = nil
-    end
-    selectedPlayer = nil
-end
-
-local function hasLineOfSight(character, part)
-    local origin = Camera.CFrame.Position
-    local direction = part.Position - origin
-
-    local params = RaycastParams.new()
-    params.FilterType = Enum.RaycastFilterType.Exclude
-    params.FilterDescendantsInstances = {
-        LocalPlayer.Character,
-        character
-    }
-
-    local result = workspace:Raycast(origin, direction, params)
-    return result == nil
-end
-
-local function isTeammate(player)
-    if not TeamCheck then return false end
-    if LocalPlayer.Team == nil then return false end
-    return player.Team == LocalPlayer.Team
-end
-
-local function findTarget()
-    local bestPlayer = nil
-    local bestDistance = FOVRadius
-
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and not isTeammate(player) then
-            local character = player.Character
-
-            if character then
-                local humanoid = character:FindFirstChildOfClass("Humanoid")
-                local torso = character:FindFirstChild("Torso")
-
-                if humanoid and humanoid.Health > 0 and torso then
-                    local screenPos, onScreen =
-                        Camera:WorldToViewportPoint(torso.Position)
-
-                    if onScreen and screenPos.Z > 0 then
-                        local distance = (
-                            Vector2.new(screenPos.X, screenPos.Y)
-                            - Vector2.new(cursorX, cursorY)
-                        ).Magnitude
-
-                        if distance <= bestDistance then
-                            local visible = true
-
-                            if WallCheck then
-                                visible = hasLineOfSight(character, torso)
-                            end
-
-                            if visible then
-                                bestDistance = distance
-                                bestPlayer = player
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end
-
-    return bestPlayer
-end
-
--- AIM POSITION HELPER
-local function getAssistedAimPosition()
-    if not selectedPlayer then
-        return nil
-    end
-
-    local character = selectedPlayer.Character
-    if not character then
-        return nil
-    end
-
-    local humanoid = character:FindFirstChildOfClass("Humanoid")
-    local torso = character:FindFirstChild("Torso")
-
-    if not humanoid or humanoid.Health <= 0 or not torso then
-        return nil
-    end
-
-    return torso.Position
-end
-
--- MAIN UPDATE
-RunService.RenderStepped:Connect(function()
-    Camera = workspace.CurrentCamera
-updateCursor()
-    FOVCircle.Position = UDim2.fromOffset(cursorX, cursorY)
-    FOVCircle.Visible = FOVEnabled
-
-    if not TargetingEnabled then
-        clearHighlight()
-        StatusLabel.Text = "DISABLED"
-    StatusLabel.TextColor3 = Color3.fromRGB(180, 180, 180)
-        return
-    end
-
-    local target = findTarget()
-    if target then
-    StatusLabel.Text = "TARGET FOUND"
-    StatusLabel.TextColor3 = Color3.fromRGB(0, 255, 136)
-else
-    StatusLabel.Text = "NO TARGET"
-    StatusLabel.TextColor3 = Color3.fromRGB(255, 80, 80)
-end
-   if target ~= selectedPlayer then
-        clearHighlight()
-
-        if target and target.Character then
-            selectedPlayer = target
-
-            local highlight = Instance.new("Highlight")
-            highlight.Name = "TrainingTargetHighlight"
-            highlight.Adornee = target.Character
-            highlight.FillTransparency = 1
-            highlight.OutlineColor = Color3.new(1, 1, 1)
-            highlight.OutlineTransparency = 0
-            highlight.DepthMode = Enum.HighlightDepthMode.Occluded
-            highlight.Parent = Gui
-
-            currentHighlight = highlight
-        end
-    end
-
-    if currentHighlight and selectedPlayer then
-        if not selectedPlayer.Character then
-            clearHighlight()
-        else
-            currentHighlight.Adornee = selectedPlayer.Character
-        end
-    end
-end)
+    dotSize = dotSize >= 24
