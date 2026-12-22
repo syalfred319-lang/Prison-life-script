@@ -1,0 +1,436 @@
+-- Prison Life: Bot Swarm Exploit
+-- Commands: /spawn <name>, /move <name> <x,y,z>, /follow <name> <target>, /attack <name>, /say <name> <text>, /kill <name>, /rename <old> <new>
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+local Workspace = workspace
+
+local botData = {}
+local botCounter = 0
+local FLOAT_OFFSET = 1 -- Studs above target Y
+
+-- Utility: Get or create a humanoid
+local function createBot(name, spawnPos, displayName)
+    botCounter += 1
+    -- Use provided name or generate one
+    local botName = name or ("Bot" .. botCounter)
+    -- Use provided display name or fallback to botName
+    local botDisplayName = displayName or botName
+
+    local char = Instance.new("Model")
+    char.Name = botName -- Internal name for identification
+    char.PrimaryPart = nil
+
+    -- Body parts (simple humanoid)
+    local rootPart = Instance.new("Part")
+    rootPart.Name = "HumanoidRootPart"
+    rootPart.Size = Vector3.new(2, 2, 1)
+    local initialPos = spawnPos or CFrame.new(0, 20, 0)
+    rootPart.Position = initialPos + Vector3.new(0, FLOAT_OFFSET, 0)
+    rootPart.Parent = char
+
+    local head = Instance.new("Part")
+    head.Name = "Head"
+    head.Size = Vector3.new(1.2, 1.2, 1.2)
+    head.Position = rootPart.CFrame * CFrame.new(0, 1.8, 0)
+    head.Parent = char
+
+    local torso = Instance.new("Part")
+    torso.Name = "Torso"
+    torso.Size = Vector3.new(2, 2, 1)
+    torso.Position = rootPart.CFrame * CFrame.new(0, 0.5, 0)
+    torso.Parent = char
+
+    local leftArm = Instance.new("Part")
+    leftArm.Name = "Left Arm"
+    leftArm.Size = Vector3.new(0.5, 2, 0.5)
+    leftArm.Position = rootPart.CFrame * CFrame.new(-1.5, 0.5, 0)
+    leftArm.Parent = char
+
+    local rightArm = Instance.new("Part")
+    rightArm.Name = "Right Arm"
+    rightArm.Size = Vector3.new(0.5, 2, 0.5)
+    rightArm.Position = rootPart.CFrame * CFrame.new(1.5, 0.5, 0)
+    rightArm.Parent = char
+
+    local leftLeg = Instance.new("Part")
+    leftLeg.Name = "Left Leg"
+    leftLeg.Size = Vector3.new(0.7, 2, 0.7)
+    leftLeg.Position = rootPart.CFrame * CFrame.new(-0.5, -1.5, 0)
+    leftLeg.Parent = char
+
+    local rightLeg = Instance.new("Part")
+    rightLeg.Name = "Right Leg"
+    rightLeg.Size = Vector3.new(0.7, 2, 0.7)
+    rightLeg.Position = rootPart.CFrame * CFrame.new(0.5, -1.5, 0)
+    rightLeg.Parent = char
+
+    -- Humanoid
+    local hum = Instance.new("Humanoid")
+    hum.Name = "Humanoid"
+    hum.WalkSpeed = 16
+    hum.Parent = char
+
+    -- HumanoidRig
+    local rig = Instance.new("HumanoidRig")
+    rig.Parent = char
+
+    -- Health
+    local health = Instance.new("NumberValue")
+    health.Name = "Health"
+    health.Value = 100
+    health.Parent = char
+
+    -- Name tag
+    local nameTag = Instance.new("BillboardGui")
+    nameTag.Name = "NameTag"
+    nameTag.Adornee = head
+    nameTag.Size = UDim2.fromOffset(100, 20)
+    nameTag.StudsOffset = Vector3.new(0, 2, 0)
+    nameTag.AlwaysOnTop = true
+    local label = Instance.new("TextLabel")
+    label.Name = "Label"
+    label.Size = UDim2.fromScale(1, 1)
+    label.BackgroundTransparency = 1
+    label.Text = botDisplayName -- Use custom display name
+    label.TextColor3 = Color3.fromRGB(255, 255, 255)
+    label.TextScaled = true
+    label.Font = Enum.Font.GothamBold
+    label.Parent = nameTag
+
+    char.Parent = Workspace
+    char:SetAttribute("IsBot", true)
+
+    local bot = {
+        name = botName,
+        displayName = botDisplayName,
+        char = char,
+        hum = hum,
+        health = health,
+        target = nil,
+        following = false,
+        followingTarget = nil
+    }
+
+    table.insert(botData, bot)
+    return bot
+end
+
+-- Get bot by name (case-insensitive)
+local function getBot(name)
+    local lower = string.lower(name)
+    for _, b in ipairs(botData) do
+        if string.lower(b.name) == lower then
+            return b
+        end
+    end
+    return nil
+end
+
+-- Rename bot
+local function renameBot(oldName, newName)
+    local bot = getBot(oldName)
+    if bot then
+        local oldDisplay = bot.displayName
+        bot.displayName = newName
+        
+        -- Update the BillboardGui text
+        local head = bot.char:FindFirstChild("Head")
+        if head then
+            local nameTag = head:FindFirstChild("NameTag")
+            if nameTag and nameTag:FindFirstChild("Label") then
+                nameTag.Label.Text = newName
+            end
+        end
+        
+        print("[PrisonLife] Bot renamed from '" .. oldDisplay .. "' to '" .. newName .. "'.")
+        return true
+    else
+        print("[PrisonLife] Bot " .. oldName .. " not found.")
+        return false
+    end
+end
+
+-- Remove bot
+local function killBot(name)
+    local bot = getBot(name)
+    if bot then
+        bot.char:Destroy()
+        for i, b in ipairs(botData) do
+            if b == bot then
+                table.remove(botData, i)
+                break
+            end
+        end
+        print("[PrisonLife] Bot " .. name .. " killed.")
+    else
+        print("[PrisonLife] Bot " .. name .. " not found.")
+    end
+end
+
+-- Move bot to position
+local function moveBot(name, x, y, z)
+    local bot = getBot(name)
+    if bot then
+        local target = Vector3.new(x, y + FLOAT_OFFSET, z)
+        bot.hum:MoveTo(target)
+        
+        local marker = Instance.new("Part")
+        marker.Name = "TargetMarker"
+        marker.Size = Vector3.new(1, 0.1, 1)
+        marker.Position = Vector3.new(x, y, z)
+        marker.BrickColor = BrickColor.new("Bright green")
+        marker.Transparency = 0.5
+        marker.Parent = Workspace
+        game:GetService("Debris"):AddItem(marker, 5)
+        print("[PrisonLife] " .. bot.displayName .. " moving to " .. target:ToFixed(1))
+    else
+        print("[PrisonLife] Bot " .. name .. " not found.")
+    end
+end
+
+-- Follow a target
+local function followBot(name, targetName)
+    local bot = getBot(name)
+    if not bot then
+        print("[PrisonLife] Bot " .. name .. " not found.")
+        return
+    end
+    local target = getBot(targetName)
+    if not target then
+        local player = Players:FindFirstChild(targetName)
+        if player and player.Character then
+            bot.following = true
+            bot.followingTarget = player
+            print("[PrisonLife] " .. bot.displayName .. " now following player " .. targetName .. ".")
+        else
+            print("[PrisonLife] Target " .. targetName .. " not found.")
+            return
+        end
+    else
+        bot.following = true
+        bot.followingTarget = target
+        print("[PrisonLife] " .. bot.displayName .. " now following bot " .. target.displayName .. ".")
+    end
+end
+
+-- Stop following
+local function stopFollowing(name)
+    local bot = getBot(name)
+    if bot then
+        bot.following = false
+        bot.followingTarget = nil
+        print("[PrisonLife] " .. bot.displayName .. " stopped following.")
+    else
+        print("[PrisonLife] Bot " .. name .. " not found.")
+    end
+end
+
+-- Attack nearest enemy
+local function attackBot(name)
+    local bot = getBot(name)
+    if not bot then
+        print("[PrisonLife] Bot " .. name .. " not found.")
+        return
+    end
+
+    local nearest = nil
+    local nearestDist = math.huge
+    local botPos = bot.char:GetPivot().Position
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= game.Players.LocalPlayer and plr.Character then
+            local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+            if hrp then
+                local dist = (hrp.Position - botPos).Magnitude
+                if dist < nearestDist and dist < 50 then
+                    nearest = plr
+                    nearestDist = dist
+                end
+            end
+        end
+    end
+
+    for _, b in ipairs(botData) do
+        if b ~= bot and b.char and b.char:FindFirstChild("HumanoidRootPart") then
+            local dist = (b.char:GetPivot().Position - botPos).Magnitude
+            if dist < nearestDist and dist < 50 then
+                nearest = b
+                nearestDist = dist
+            end
+        end
+    end
+
+    if nearest then
+        local targetPos
+        if typeof(nearest) == "table" then
+            targetPos = nearest.char:GetPivot().Position
+        else
+            local hrp = nearest.Character:FindFirstChild("HumanoidRootPart")
+            targetPos = hrp and hrp.Position or botPos
+        end
+
+        bot.hum:MoveTo(targetPos)
+        task.wait(1)
+
+        if typeof(nearest) == "table" then
+            nearest.health.Value = math.max(0, nearest.health.Value - 10)
+            print("[PrisonLife] " .. bot.displayName .. " attacked bot " .. nearest.displayName .. " (HP: " .. nearest.health.Value .. ")")
+        else
+            local hum = nearest.Character:FindFirstChild("Humanoid")
+            if hum then
+                hum:TakeDamage(10)
+                print("[PrisonLife] " .. bot.displayName .. " attacked player " .. nearest.Name .. " (HP: " .. hum.Health .. ")")
+            end
+        end
+    else
+        print("[PrisonLife] " .. bot.displayName .. " has no nearby enemies.")
+    end
+end
+
+-- Say text
+local function sayBot(name, text)
+    local bot = getBot(name)
+    if bot then
+        local label = bot.char:FindFirstChild("Head") and bot.char.Head:FindFirstChild("NameTag")
+        if label and label:FindFirstChild("Label") then
+            local original = label.Label.Text
+            label.Label.Text = text
+            task.wait(3)
+            label.Label.Text = original
+        end
+        print("[PrisonLife] " .. bot.displayName .. " said: " .. text)
+    else
+        print("[PrisonLife] Bot " .. name .. " not found.")
+    end
+end
+
+-- List all bots
+local function listBots()
+    print("[PrisonLife] Active Bots (" .. #botData .. "):")
+    for _, b in ipairs(botData) do
+        local status = b.following and "Following " .. (b.followingTarget.Name or "?") or "Idle"
+        print("  " .. b.displayName .. " | HP: " .. b.health.Value .. " | " .. status)
+    end
+end
+
+-- Main command loop
+local function handleCommand(input)
+    local parts = input:lower():split(" ")
+    local cmd = parts[1]
+
+    if cmd == "spawn" then
+        local name = table.concat(parts, " ", 2)
+        if name == "" then name = nil end
+        local bot = createBot(name)
+        print("[PrisonLife] Bot " .. bot.displayName .. " spawned.")
+
+    elseif cmd == "rename" then
+        local oldName = parts[2]
+        local newName = table.concat(parts, " ", 3)
+        if oldName and newName and newName ~= "" then
+            renameBot(oldName, newName)
+        else
+            print("[PrisonLife] Usage: /rename <oldName> <newName>")
+        end
+
+    elseif cmd == "move" then
+        local name = parts[2]
+        local x, y, z = tonumber(parts[3]), tonumber(parts[4]), tonumber(parts[5])
+        if name and x and y and z then
+            moveBot(name, x, y, z)
+        else
+            print("[PrisonLife] Usage: /move <name> <x> <y> <z>")
+        end
+
+    elseif cmd == "follow" then
+        local name, target = parts[2], parts[3]
+        if name and target then
+            followBot(name, target)
+        else
+            print("[PrisonLife] Usage: /follow <name> <target>")
+        end
+
+    elseif cmd == "stop" then
+        local name = parts[2]
+        if name then
+            stopFollowing(name)
+        else
+            print("[PrisonLife] Usage: /stop <name>")
+        end
+
+    elseif cmd == "attack" then
+        local name = parts[2]
+        if name then
+            attackBot(name)
+        else
+            print("[PrisonLife] Usage: /attack <name>")
+        end
+
+    elseif cmd == "say" then
+        local name = parts[2]
+        local text = table.concat(parts, " ", 3)
+        if name and text then
+            sayBot(name, text)
+        else
+            print("[PrisonLife] Usage: /say <name> <text>")
+        end
+
+    elseif cmd == "kill" then
+        local name = parts[2]
+        if name then
+            killBot(name)
+        else
+            print("[PrisonLife] Usage: /kill <name>")
+        end
+
+    elseif cmd == "list" then
+        listBots()
+
+    elseif cmd == "help" then
+        print("Commands:")
+        print("  /spawn [name]       - Spawn a new bot")
+        print("  /rename <old> <new> - Rename a bot")
+        print("  /move <name> <x> <y> <z> - Move bot to position")
+        print("  /follow <name> <target> - Follow a player/bot")
+        print("  /stop <name>        - Stop following")
+        print("  /attack <name>      - Attack nearest enemy")
+        print("  /say <name> <text>  - Make bot say text")
+        print("  /kill <name>        - Remove bot")
+        print("  /list               - List all bots")
+
+    else
+        print("[PrisonLife] Unknown command: " .. cmd)
+    end
+end
+
+-- Auto-Deploy Squad with Custom Names
+local function deploySquad()
+    print("[PrisonLife] Deploying Squad...")
+    
+    -- Front Bot
+    createBot("FrontBot", Vector3.new(0, 0, -3.5), "Captain Front")
+    
+    -- Back Bot
+    createBot("BackBot", Vector3.new(1, 0, 3), "Rear Guard")
+    
+    -- Left Bot
+    createBot("LeftBot", Vector3.new(-6.5, 0, 0), "Left Flank")
+    
+    -- Right Bot
+    createBot("RightBot", Vector3.new(6.5, 0, 0), "Right Flank")
+    
+    print("[PrisonLife] Squad deployed with custom names.")
+end
+
+-- Bind to chat for in-game commands
+Players.LocalPlayer.Chatted:Connect(function(message)
+    if message:sub(1, 1) == "/" then
+        handleCommand(message)
+    end
+end)
+
+-- Initialize
+deploySquad()
+print("[PrisonLife] Bot Swarm loaded. Type /help in chat for commands.")
